@@ -1,0 +1,11 @@
+{
+	"name": "sql-orm",
+	"version": "1.0.0",
+	"description": "SQL Knex like ORM",
+	"exports": "./src/index.ts",
+	"tasks": {
+	},
+	"imports": {
+		
+	}
+}

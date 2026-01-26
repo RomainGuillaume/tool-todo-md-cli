@@ -1,0 +1,25 @@
+{
+	"name": "todo",
+	"version": "1.0.0",
+	"description": "A Todo CLI",
+	"exports": "./src/index.ts",
+	"tasks": {
+		"dev": "deno run --allow-sys --allow-ffi --allow-env --allow-read --allow-write --allow-net=localhost:8080,deno.land src/index.ts",
+		"build:linux": "deno compile --allow-sys --allow-ffi --allow-env --allow-read --allow-write --output=dist/mycli --target x86_64-unknown-linux-gnu src/index.ts",
+		"build:mac": "deno compile --allow-sys --allow-ffi --allow-env --allow-read --allow-write --output=dist/mycli --target x86_64-apple-darwin src/index.ts",
+		"build:win": "deno compile --allow-sys --allow-ffi --allow-env --allow-read --allow-write --output=dist/mycli.exe --target x86_64-pc-windows-msvc src/index.ts"
+	},
+	"imports": {
+		"@cliffy/ansi": "jsr:@cliffy/ansi@1.0.0-rc.8",
+		"@cliffy/command": "jsr:@cliffy/command@^1.0.0-rc.8",
+		"@cliffy/prompt": "jsr:@cliffy/prompt@1.0.0-rc.8",
+		"@std/assert": "jsr:@std/assert@^1.0.15",
+		"path": "https://deno.land/std/path/mod.ts",
+		"better-sqlite3": "npm:better-sqlite3@^12.4.1",
+		"knex": "jsr:@dorm/knex@^0.0.1",
+		"sqlite": "jsr:@db/sqlite@^0.12.0",
+		"joi": "npm:joi@^18.0.1",
+		"dotenv": "https://deno.land/std@0.224.0/dotenv/mod.ts",
+		"log": "https://deno.land/std@0.200.0/log/mod.ts"
+	}
+}
