@@ -1,15 +1,19 @@
-import type { DbConnectorInterface } from "../db/db-connector.interface.ts";
+import { Database as DbSqlite, type Statement } from "sqlite";
+import type { DbConnectorInterface } from "../db/src/core/db-connector.interface.ts";
+import type { ILoggerPort } from "../../../core/ports/logger/logger-port.interface.ts";
+import type { DbSqliteClientOptions } from "./db-sqlite-client-options.type.ts";
+import { exceptionToString } from "../db/helpers.ts";
 
 /**
  * TODO : here !
  * class DbSqliteConnector
  */
-export class DbSqliteConnector implements DbConnectorInterface<any, any> {
+export class DbSqliteConnector implements DbConnectorInterface<DbSqlite, DbSqliteClientOptions> {
 	private readonly defaultMaxPool: number = 5;
 	private readonly defaultMinPool: number = 1;
-	private db: DB | null = null;
-	private connections: DB[] = [];
-	private connectionPool: DB[] = [];
+	private db: DbSqlite | null = null;
+	private connections: DbSqlite[] = [];
+	private connectionPool: DbSqlite[] = [];
 	private isInitialized = false;
 
 	/**
@@ -17,7 +21,33 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 	 * @param logger
 	 * @param config
 	 */
-	public constructor(private readonly logger: ILogger, private readonly config: SQLiteConfig) {}
+	public constructor(
+		private readonly logger: ILoggerPort,
+		private readonly config: DbSqliteClientOptions,
+	) {}
+
+	/**
+	 * Récupère une connexion du pool
+	 */
+	public async getConnection(): Promise<DbSqlite> {
+		if (!this.isInitialized) {
+			this.initialize();
+		}
+
+		if (this.connectionPool.length > 0) {
+			return this.connectionPool.pop()!;
+		}
+
+		// Crée une nouvelle connexion si le pool est vide
+		const maxPoolSize = this.config.pool?.max || 5;
+		if (this.connections.length < maxPoolSize) {
+			const connection = new DbSqlite(this.config.connection.filename);
+			this.connections.push(connection);
+			return connection;
+		}
+
+		throw new Error("Pool de connexions épuisé");
+	}
 
 	/**
 	 * Initialise la connexion et le pool
@@ -25,12 +55,12 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 	public initialize(): this {
 		if (this.isInitialized) {
 			try {
-				this.db = new DB(this.config.connection.filename);
+				this.db = new DbSqlite(this.config.connection.filename);
 
 				const minPoolSize: number = this.config.pool?.min || this.defaultMinPool;
 
 				for (let i = 0; i < minPoolSize; i++) {
-					const connection = new DB(this.config.connection.filename);
+					const connection = new DbSqlite(this.config.connection.filename);
 
 					this.connections.push(connection);
 					this.connectionPool.push(connection);
@@ -41,7 +71,7 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 				this.logger.debug(`✅ SQLite connecté: ${this.config.connection.filename}`);
 				this.logger.debug(`📊 Pool initialisé avec ${this.connectionPool.length} connexions`);
 			} catch (e: unknown) {
-				this.logger.error("❌ Erreur d'initialisation SQLite:", e);
+				this.logger.error(`❌ Erreur d'initialisation SQLite: ${exceptionToString(e)}`, e);
 				throw e;
 			}
 		}
@@ -57,7 +87,7 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 	 * @returns
 	 */
 	public async query<T = any>(sql: string, params: any[] = []): Promise<T[]> {
-		let connection: DB | undefined;
+		let connection: DbSqlite | undefined;
 
 		try {
 			connection = await this.getConnection();
@@ -65,32 +95,38 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 			this.logger.debug(`🔍 SQL: ${sql}`);
 
 			if (params.length > 0) {
-				this.logger.debug(`📊 Params:`, params);
+				this.logger.debug(
+					`📊 Params:`,
+					params.reduce((acc: any, param: any, index: number) => {
+						acc[index] = param;
+						return acc;
+					}, {}),
+				);
 			}
 
-			const query = connection.prepareQuery(sql),
+			const query: Statement = connection.prepare(sql),
 				results: T[] = [];
 
 			if (sql.trim().toUpperCase().startsWith("SELECT")) {
 				for (const row of query.iter(params)) {
 					const obj: any = {};
 
-					for (let i = 0; i < query.columns().length; i++) {
-						const column = query.columns()[i];
-						obj[column.name] = row[i];
+					for (let i = 0; i < query.columnNames().length; i++) {
+						const column: string = query.columnNames()[i];
+						obj[column] = row[i];
 					}
 
 					results.push(obj as T);
 				}
 			} else {
-				query.execute(params);
+				query.run(params);
 
 				if (sql.trim().toUpperCase().startsWith("INSERT")) {
-					const lastIdResult = connection.prepareQuery("SELECT last_insert_rowid() as id"),
-						lastId = lastIdResult.firstEntry();
+					const lastIdResult: Statement = connection.prepare("SELECT last_insert_rowid() as id"),
+						lastId: { id: number } | undefined = lastIdResult.get();
 
 					if (lastId) {
-						results.push({ id: lastId[0] } as T);
+						results.push({ id: lastId.id } as T);
 					}
 				}
 			}
@@ -99,12 +135,7 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 
 			return results;
 		} catch (e: unknown) {
-			const message: string =
-				typeof e === "object" && e !== null && "message" in e && typeof e.message === "string"
-					? e.message
-					: `${e}`;
-
-			this.logger.error(`❌ Erreur SQL: ${message}`);
+			this.logger.error(`❌ Erreur SQL: ${exceptionToString(e)}`);
 			this.logger.error(`   Requête: ${sql}`);
 			if (params.length > 0) console.error(`   Paramètres:`, params);
 			throw e;
@@ -178,8 +209,8 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 
 		await this.query(sql, params);
 
-		// Pour SQLite, on retourne le nombre de lignes modifiées
 		const result = await this.query<{ changes: number }>("SELECT changes() as changes");
+
 		return result[0]?.changes || 0;
 	}
 
@@ -193,65 +224,32 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 
 		await this.query(sql, params);
 
-		// Retourne le nombre de lignes supprimées
 		const result = await this.query<{ changes: number }>("SELECT changes() as changes");
+
 		return result[0]?.changes || 0;
-	}
-
-	/**
-	 * Démarre une transaction
-	 */
-	public async transaction<T>(callback: (trx: SQLiteTransaction) => Promise<T>): Promise<T> {
-		let connection: DB | undefined;
-
-		try {
-			connection = await this.getConnection();
-
-			// Démarre la transaction
-			connection.execute("BEGIN TRANSACTION");
-
-			const trx = new SQLiteTransaction(connection, this.config.debug);
-			const result = await callback(trx);
-
-			// Valide la transaction
-			connection.execute("COMMIT");
-
-			return result;
-		} catch (error) {
-			// Annule la transaction en cas d'erreur
-			if (connection) {
-				connection.execute("ROLLBACK");
-			}
-			console.error("❌ Erreur de transaction:", error);
-			throw error;
-		} finally {
-			if (connection) {
-				this.releaseConnection(connection);
-			}
-		}
 	}
 
 	/**
 	 * Exécute plusieurs requêtes en batch
 	 */
-	public async batch(queries: Array<{ sql: string; params?: any[] }>): Promise<void> {
-		let connection: DB | undefined;
+	public async batch(queries: Array<{ query: string; params?: unknown[] }>): Promise<void> {
+		let connection: DbSqlite | undefined;
 
 		try {
 			connection = await this.getConnection();
 
-			connection.execute("BEGIN TRANSACTION");
+			connection.exec("BEGIN TRANSACTION");
 
 			for (const query of queries) {
-				const stmt = connection.prepareQuery(query.sql);
-				stmt.execute(query.params || []);
+				const stmt: Statement = connection.prepare(query.query);
+				stmt.run((query.params || []) as any);
 				stmt.finalize();
 			}
 
-			connection.execute("COMMIT");
+			connection.exec("COMMIT");
 		} catch (error) {
 			if (connection) {
-				connection.execute("ROLLBACK");
+				connection.exec("ROLLBACK");
 			}
 			throw error;
 		} finally {
@@ -286,12 +284,10 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 			this.connectionPool = [];
 			this.isInitialized = false;
 
-			if (this.config.debug) {
-				console.log("✅ Toutes les connexions SQLite ont été fermées");
-			}
-		} catch (error) {
-			console.error("❌ Erreur lors de la fermeture des connexions:", error);
-			throw error;
+			this.logger.debug("✅ Toutes les connexions SQLite ont été fermées");
+		} catch (e: unknown) {
+			this.logger.error(`❌ ${exceptionToString(e)}`, e);
+			throw e;
 		}
 	}
 
@@ -320,30 +316,7 @@ export class DbSqliteConnector implements DbConnectorInterface<any, any> {
 	/**
 	 * Libère une connexion vers le pool
 	 */
-	private releaseConnection(connection: DB): void {
+	private releaseConnection(connection: DbSqlite): void {
 		this.connectionPool.push(connection);
-	}
-
-	/**
-	 * Récupère une connexion du pool
-	 */
-	private async getConnection(): Promise<DB> {
-		if (!this.isInitialized) {
-			await this.initialize();
-		}
-
-		if (this.connectionPool.length > 0) {
-			return this.connectionPool.pop()!;
-		}
-
-		// Crée une nouvelle connexion si le pool est vide
-		const maxPoolSize = this.config.pool?.max || 5;
-		if (this.connections.length < maxPoolSize) {
-			const connection = new DB(this.config.connection.filename);
-			this.connections.push(connection);
-			return connection;
-		}
-
-		throw new Error("Pool de connexions épuisé");
 	}
 }

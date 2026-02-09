@@ -5,4 +5,8 @@ export type DbSqliteClientOptions = {
 	migrations: {
 		directory: string;
 	};
+	pool: {
+		min: number;
+		max: number;
+	};
 };

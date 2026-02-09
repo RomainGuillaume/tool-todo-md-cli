@@ -1,10 +1,10 @@
 import type { Database as DbSqlite } from "sqlite";
 import type { DbSqliteClientOptions } from "./db-sqlite-client-options.type.ts";
-import type { DbClientInteface } from "../db/db-client.interface.ts";
+import type { DbClientInteface } from "../db/src/core/db-client.interface.ts";
 import type { ILoggerPort } from "../../../core/ports/logger/logger-port.interface.ts";
-import type { DbConnectorInterface } from "../db/db-connector.interface.ts";
-import type { DbMigratorInterface } from "../db/db-migrator.interface.ts";
-import type { DbQueryBuilderInterface } from "../db/db-query-builder.interface.ts";
+import type { DbConnectorInterface } from "../db/src/core/db-connector.interface.ts";
+import type { DbMigratorInterface } from "../db/src/migrations/db-migrator.interface.ts";
+import type { DbQueryBuilderInterface } from "../db/src/query-builder/db-query-builder.interface.ts";
 
 /**
  * class DbSqliteClient
