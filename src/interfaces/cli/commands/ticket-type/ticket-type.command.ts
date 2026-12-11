@@ -1,6 +1,6 @@
 import { Select, Input, prompt, Confirm } from "@cliffy/prompt";
 import { Command } from "@cliffy/command";
-import { DbClient } from "../../../../infrastructure/databases/sqlite/db-sqlite-client.ts";
+import { DbSqliteClient } from "../../../../infrastructure/databases/sqlite/db-sqlite-client.ts";
 import { TicketTypeRepository } from "../../../../infrastructure/databases/sqlite/repositories/ticket-type.repository.ts";
 import { config } from "../../../../config/index.ts";
 import { Logger } from "../../../../infrastructure/adapters/logger/logger.ts";
@@ -18,7 +18,7 @@ import type { TicketType } from "../../../../core/entities/ticket-type/ticket-ty
 export const createTicketTypeCommand = new Command().description("TODO").action(async (options: any) => {
 	Logger.initialize(config.logger);
 
-	const dbClient = new DbClient(new Logger("default"), config.database);
+	const dbClient = new DbSqliteClient(new Logger("default"), config.database);
 
 	await dbClient.migrationsUp();
 
