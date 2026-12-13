@@ -1,3 +1,3 @@
-export interface IUseCase<Response> {
-	execute: (...args: any[]) => Response;
+export interface IUseCase<Input, Output> {
+	execute(input: Input): Promise<Output>;
 }

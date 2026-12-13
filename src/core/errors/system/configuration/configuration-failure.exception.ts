@@ -1,17 +1,13 @@
-import type { Message } from "../../../messages/message.type.ts";
-import { messages } from "../../../messages/messages.ts";
-import { exceptionMatrice } from "../../exception.matrice.ts";
-import { Exception } from "../../exception.ts";
+import { AppError } from "../../exception.js";
+import { ExceptionMatriceEnum, exceptionMatrice } from "../../exception.matrice.js";
 
-/**
- * class ConfigurationFailureException
- */
-export class ConfigurationFailureException extends Exception {
-	public get code(): number {
-		return exceptionMatrice.SYSTEM + 100;
-	}
-
-	public get response(): Message {
-		return messages.SYSTEM.EXCEPTION.CONFIG.VALIDATION_FAILURE;
+export class ConfigurationFailureException extends AppError {
+	public constructor(error?: string) {
+		super(
+			`Error initializing configuration: ${error ?? "unknown"}`,
+			exceptionMatrice[ExceptionMatriceEnum.SYSTEM] + 200,
+			500,
+		);
+		this.name = "ConfigurationFailureException";
 	}
 }

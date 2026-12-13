@@ -1,7 +1,7 @@
-import type { CreateTicketType } from "../../../entities/ticket-type/create/create-ticket-type.entity.ts";
-import type { TicketType } from "../../../entities/ticket-type/ticket-type.entity.ts";
-import type { IUseCase } from "../../use-case.interface.ts";
+import type { CreateTicketType } from "../../../entities/ticket-type/create/create-ticket-type.entity.js";
+import type { TicketType } from "../../../entities/ticket-type/ticket-type.entity.js";
+import type { TicketTypeRepositoryPort } from "../../repositories/ticket-type.repository.port.js";
 
-export interface ICreateTicketTypeWithFieldsUseCase extends IUseCase<Promise<TicketType>> {
+export interface ICreateTicketTypeWithFieldsUseCase {
 	execute(ticketType: CreateTicketType): Promise<TicketType>;
 }

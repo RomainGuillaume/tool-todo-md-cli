@@ -1,12 +1,13 @@
-import type { Model } from "../model.type.ts";
-
 export const ticketFieldTableName: string = "ticket_field";
 
-export type TicketFieldModel = Model & {
-	type: number;
-	name: string;
+export type TicketFieldModel = {
+	id?: number;
+	type: number | null;
+	name: string | null;
 	label: string;
-	required: boolean;
 	content: string;
+	required: boolean;
 	ticket_type_id?: number | null;
+	created_at?: Date | string;
+	updated_at?: Date | string;
 };

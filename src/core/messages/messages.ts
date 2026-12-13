@@ -1,4 +1,4 @@
-import type { Id } from "../data/id.type.ts";
+import type { Id } from "../data/id.type.js";
 
 export const systemMessage = {
 	EXCEPTION: {
@@ -37,18 +37,18 @@ export const resourceMessage = {
 		PATCHED: (resource: string, id: Id) =>
 			`The resource "${resource}" with id "${id}" has been successfully patched`,
 		DELETED: (resource: string, id: Id) =>
-			`The resource "${resource}" with id "${id}" has been successfully updated`,
-		BULK_CREATED: (resource: string) => `Resources "${resource}" have  been successfully created`,
+			`The resource "${resource}" with id "${id}" has been successfully deleted`,
+		BULK_CREATED: (resource: string) => `Resources "${resource}" have been successfully created`,
 		BULK_UPDATED: (resource: string, ids: Id[]) =>
 			`Resources "${resource}" with ids "${ids.join(", ")}" have been successfully updated`,
 		BULK_PATCHED: (resource: string, ids: Id[]) =>
 			`Resources "${resource}" with ids "${ids.join(", ")}" have been successfully patched`,
 		BULK_DELETED: (resource: string, ids: Id[]) =>
-			`Resources "${resource}" with ids "${ids.join(", ")}" have been successfully updated`,
+			`Resources "${resource}" with ids "${ids.join(", ")}" have been successfully deleted`,
 	},
 	EXCEPTION: {
 		NOT_FOUND: (resource: string, id: Id) => `The resource "${resource}" with id "${id}" could not be found`,
-		CREATED: (resource: string) => `The creation of the resource "${resource}" with had failed`,
+		CREATED: (resource: string) => `The creation of the resource "${resource}" had failed`,
 		UPDATED: (resource: string, id: Id) => `The update of the resource "${resource}" with id "${id}" had failed`,
 		DELETED: (resource: string, id: Id) =>
 			`The deletation of the resource "${resource}" with id "${id}" had failed`,

@@ -1,8 +1,3 @@
-/**
- *
- * @param value
- * @returns
- */
 export function toSnakeCase(value: string): string {
 	return value
 		.replace(/[\s\-_]+/g, " ")

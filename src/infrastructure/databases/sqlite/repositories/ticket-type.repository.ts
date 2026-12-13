@@ -1,74 +1,48 @@
-import type { Database } from "sqlite";
-import type { DbClient } from "../db-sqlite-client.ts";
-import type { Id } from "../../../../core/data/id.type.ts";
-import type { PaginatedResponse } from "../../../../core/data/paginated-response.type.ts";
-import type { CreateTicketType } from "../../../../core/entities/ticket-type/create/create-ticket-type.entity.ts";
-import type { TicketType } from "../../../../core/entities/ticket-type/ticket-type.entity.ts";
-import type { TicketTypeQuery } from "../../../../core/entities/ticket-type/ticket-type.query.ts";
-import type { TicketTypeRepositoryPort } from "../../../../core/ports/repositories/titcket-type.repository.port.ts";
-import type { UpdateTicketType } from "../../../../core/entities/ticket-type/update/update-ticket-type.entity.ts";
-import { ticketTypeTableName, type TicketTypeModel } from "../models/ticket-type/ticket-type.model.ts";
+import type { Id } from "../../../../core/data/id.type.js";
+import type { PaginatedResponse } from "../../../../core/data/paginated-response.type.js";
+import type { CreateTicketType } from "../../../../core/entities/ticket-type/create/create-ticket-type.entity.js";
+import type { TicketType } from "../../../../core/entities/ticket-type/ticket-type.entity.js";
+import type { TicketTypeQuery } from "../../../../core/entities/ticket-type/ticket-type.query.js";
+import type { TicketTypeRepositoryPort } from "../../../../core/ports/repositories/ticket-type.repository.port.js";
+import type { UpdateTicketType } from "../../../../core/entities/ticket-type/update/update-ticket-type.entity.js";
+import type { ILoggerPort } from "../../../../core/ports/logger/logger-port.interface.js";
+import { NotFoundException } from "../../../../core/errors/resource/not-found.exception.js";
+import { DeletationFailureException } from "../../../../core/errors/resource/deletation-failure.exception.js";
+import { UpdateFailureException } from "../../../../core/errors/resource/update-failure.exception.js";
+import { CreationFailureException } from "../../../../core/errors/resource/creation-failure.exception.js";
+import { DbSqliteClient } from "../db-sqlite-client.js";
+import { ticketTypeTableName } from "../models/ticket-type/ticket-type.model.js";
 import {
 	createTicketTypeToPersistent,
 	persistentToTicketType,
 	updateTicketTypeToPersistent,
-} from "../adaptators/ticket-type/ticket-type.adaptator.ts";
-import type { ILoggerPort } from "../../../../core/ports/logger/logger-port.interface.ts";
-import { NotFoundException } from "../../../../core/errors/resource/not-found.exception.ts";
-import { DeletationFailureException } from "../../../../core/errors/resource/deletation-failure.exception.ts";
-import { UpdateFailureException } from "../../../../core/errors/resource/update-failure.exception.ts";
-import { CreationFailureException } from "../../../../core/errors/resource/creation-failure.exception.ts";
+} from "../adaptators/ticket-type/ticket-type.adaptator.js";
 
-/**
- * class TicketTypeRepository
- */
 export class TicketTypeRepository implements TicketTypeRepositoryPort {
-	/**
-	 *
-	 * @param logger
-	 * @param db
-	 */
-	public constructor(private readonly logger: ILoggerPort, private readonly db: DbClient) {}
+	public constructor(
+		private readonly logger: ILoggerPort,
+		private readonly db: DbSqliteClient,
+	) {}
 
-	/**
-	 *
-	 * @param id
-	 */
 	public async get(id: Id): Promise<TicketType> {
-		const ticketTypesFounded: TicketType | null = await this.findOne(id);
-
-		if (!ticketTypesFounded) {
+		const ticketTypeFounded = await this.findOne(id);
+		if (!ticketTypeFounded) {
 			throw new NotFoundException(ticketTypeTableName, id);
 		}
-
-		return ticketTypesFounded;
+		return ticketTypeFounded;
 	}
 
-	/**
-	 *
-	 * @param id
-	 */
 	public async findOne(id: Id): Promise<TicketType | null> {
-		const ticketTypesFounded: TicketTypeModel | undefined = await this.db.raw
-			.prepare(`SELECT * FROM ${ticketTypeTableName} WHERE id = ? LIMIT 1;`)
-			.get(id);
-
-		return ticketTypesFounded ? persistentToTicketType(ticketTypesFounded) : null;
+		const row = await this.db.knex(ticketTypeTableName).where({ id }).first();
+		return row ? persistentToTicketType(row as any) : null;
 	}
 
-	/**
-	 *
-	 * @param queries
-	 */
 	public async find(queries: TicketTypeQuery = {}): Promise<PaginatedResponse<TicketType>> {
-		const ticketTypesFounded: TicketTypeModel[] = await this.db.raw
-			.prepare(`SELECT * FROM ${ticketTypeTableName} ORDER BY name DESC;`)
-			.all();
-
+		const rows = await this.db.knex(ticketTypeTableName).orderBy("name", "desc");
 		return {
-			data: ticketTypesFounded.map(persistentToTicketType),
+			data: rows.map((row: any) => persistentToTicketType(row)),
 			pagination: {
-				total: 0,
+				total: rows.length,
 				page: 0,
 				limit: 0,
 				totalPages: 0,
@@ -78,51 +52,36 @@ export class TicketTypeRepository implements TicketTypeRepositoryPort {
 		};
 	}
 
-	/**
-	 *
-	 * @param value
-	 */
 	public async create(value: CreateTicketType): Promise<TicketType> {
-		const ticketTypesCreated: TicketTypeModel | undefined = await this.db.raw
-			.prepare(`INSERT INTO ${ticketTypeTableName} (name, color) VALUES (?, ?) RETURNING *;`)
-			.get(...Object.values(createTicketTypeToPersistent(value)));
+		const [row] = await this.db.knex(ticketTypeTableName)
+			.insert(createTicketTypeToPersistent(value))
+			.returning("*");
 
-		if (!ticketTypesCreated) {
+		if (!row) {
 			throw new CreationFailureException(ticketTypeTableName);
 		}
 
-		return persistentToTicketType(ticketTypesCreated);
+		return persistentToTicketType(row);
 	}
 
-	/**
-	 *
-	 * @param id
-	 * @param value
-	 */
 	public async update(id: Id, value: UpdateTicketType): Promise<TicketType> {
-		const response: TicketType | undefined = await this.db.raw
-			.prepare(
-				`UPDATE ${ticketTypeTableName} SET (name = ?, color = ?, updated_at = ?) WHERE id = ${id} RETURNING *;`
-			)
-			.get(...Object.values(updateTicketTypeToPersistent(value)));
+		const [row] = await this.db.knex(ticketTypeTableName)
+			.where({ id })
+			.update(updateTicketTypeToPersistent(value))
+			.returning("*");
 
-		if (!response) {
+		if (!row) {
 			throw new UpdateFailureException(ticketTypeTableName, id);
 		}
 
-		return response;
+		return persistentToTicketType(row);
 	}
 
-	/**
-	 *
-	 * @param id
-	 */
 	public async delete(id: Id): Promise<TicketType> {
-		const ticketTypeToDeleted: TicketType = await this.get(id);
+		const ticketTypeToDeleted = await this.get(id);
+		const deleted = await this.db.knex(ticketTypeTableName).where({ id }).del();
 
-		const isDeleted: number = this.db.raw.exec(`DELETE FROM ${ticketTypeTableName} WHERE id = ?;`);
-
-		if (isDeleted !== 1) {
+		if (deleted !== 1) {
 			throw new DeletationFailureException(ticketTypeTableName, id);
 		}
 

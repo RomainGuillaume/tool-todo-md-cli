@@ -137,3 +137,9 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# temp scripts (tmp)
+.tmp/
+
+# Build output
+dist/

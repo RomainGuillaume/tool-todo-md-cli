@@ -1,17 +1,13 @@
-import type { Message } from "../../messages/message.type.ts";
-import { messages } from "../../messages/messages.ts";
-import { exceptionMatrice } from "../exception.matrice.ts";
-import { Exception } from "../exception.ts";
+import { AppError } from "../exception.js";
+import { ExceptionMatriceEnum, exceptionMatrice } from "../exception.matrice.js";
 
-/**
- * class NotFoundException
- */
-export class NotFoundException extends Exception {
-	public get code(): number {
-		return exceptionMatrice.RESSOURCE + 1;
-	}
-
-	public get response(): Message {
-		return messages.RESOURCE.EXCEPTION.NOT_FOUND;
+export class NotFoundException extends AppError {
+	public constructor(resource: string, id: string | number) {
+		super(
+			`The resource "${resource}" with id "${id}" could not be found`,
+			exceptionMatrice[ExceptionMatriceEnum.RESSOURCE],
+			404,
+		);
+		this.name = "NotFoundException";
 	}
 }

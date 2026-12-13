@@ -1,29 +1,14 @@
-import type { Adaptator } from "../adaptator.type.ts";
-import type { CreateTicketType } from "../../../../../core/entities/ticket-type/create/create-ticket-type.entity.ts";
-import type { TicketTypeModel } from "../../models/ticket-type/ticket-type.model.ts";
-import type { UpdateTicketType } from "../../../../../core/entities/ticket-type/update/update-ticket-type.entity.ts";
-import type { TicketType } from "../../../../../core/entities/ticket-type/ticket-type.entity.ts";
-import type { TicketTypeColorEnum } from "../../../../../core/entities/ticket-type/ticket-type-color.enum.ts";
+import type { CreateTicketType } from "../../../../../core/entities/ticket-type/create/create-ticket-type.entity.js";
+import type { TicketTypeModel } from "../../models/ticket-type/ticket-type.model.js";
+import type { UpdateTicketType } from "../../../../../core/entities/ticket-type/update/update-ticket-type.entity.js";
+import type { TicketType } from "../../../../../core/entities/ticket-type/ticket-type.entity.js";
+import type { TicketTypeColorEnum } from "../../../../../core/entities/ticket-type/ticket-type-color.enum.js";
 
-/**
- *
- * @param value
- * @returns
- */
-export const createTicketTypeToPersistent: Adaptator<CreateTicketType, TicketTypeModel> = (
-	value: CreateTicketType
-): TicketTypeModel => {
-	return { ...value };
+export const createTicketTypeToPersistent = (value: CreateTicketType): TicketTypeModel => {
+	return { ...value } as TicketTypeModel;
 };
 
-/**
- *
- * @param value
- * @returns
- */
-export const updateTicketTypeToPersistent: Adaptator<UpdateTicketType, TicketTypeModel> = (
-	value: UpdateTicketType
-): TicketTypeModel => {
+export const updateTicketTypeToPersistent = (value: UpdateTicketType): TicketTypeModel => {
 	return {
 		name: value.name,
 		color: value.color,
@@ -31,17 +16,12 @@ export const updateTicketTypeToPersistent: Adaptator<UpdateTicketType, TicketTyp
 	};
 };
 
-/**
- *
- * @param value
- * @returns
- */
-export const persistentToTicketType: Adaptator<TicketTypeModel, TicketType> = (value: TicketTypeModel): TicketType => {
+export const persistentToTicketType = (value: TicketTypeModel): TicketType => {
 	return {
-		...value,
 		id: value.id!,
-		color: value.color as TicketTypeColorEnum,
+		color: (value.color ?? "blue") as TicketTypeColorEnum,
+		name: value.name!,
 		createdAt: new Date(value.created_at!),
-		updatedAt: new Date(value.created_at!),
+		updatedAt: new Date(value.updated_at ?? value.created_at!),
 	};
 };

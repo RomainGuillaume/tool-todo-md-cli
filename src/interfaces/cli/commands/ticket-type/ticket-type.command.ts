@@ -1,111 +1,95 @@
-import { Select, Input, prompt, Confirm } from "@cliffy/prompt";
-import { Command } from "@cliffy/command";
-import { DbSqliteClient } from "../../../../infrastructure/databases/sqlite/db-sqlite-client.ts";
-import { TicketTypeRepository } from "../../../../infrastructure/databases/sqlite/repositories/ticket-type.repository.ts";
-import { config } from "../../../../config/index.ts";
-import { Logger } from "../../../../infrastructure/adapters/logger/logger.ts";
-import { TicketTypeColorEnum } from "../../../../core/entities/ticket-type/ticket-type-color.enum.ts";
-import type { CreateTicketField } from "../../../../core/entities/ticket-field/create/create-ticket-field.entity.ts";
-import type { CreateTicketType } from "../../../../core/entities/ticket-type/create/create-ticket-type.entity.ts";
-import { TicketFieldTypeEnum } from "../../../../core/entities/ticket-field/ticket-field-type.enum.ts";
-import { colors } from "@cliffy/ansi/colors";
-import { TicketFieldRepository } from "../../../../infrastructure/databases/sqlite/repositories/ticket-field.repository.ts";
-import type { TicketType } from "../../../../core/entities/ticket-type/ticket-type.entity.ts";
+import { Command } from "commander";
+import { select, input, confirm } from "@inquirer/prompts";
+import chalk from "chalk";
+import { DbSqliteClient } from "../../../../infrastructure/databases/sqlite/db-sqlite-client.js";
+import { TicketTypeRepository } from "../../../../infrastructure/databases/sqlite/repositories/ticket-type.repository.js";
+import { TicketFieldRepository } from "../../../../infrastructure/databases/sqlite/repositories/ticket-field.repository.js";
+import { config } from "../../../../config/index.js";
+import { Logger } from "../../../../infrastructure/adapters/logger/logger.js";
+import { TicketTypeColorEnum } from "../../../../core/entities/ticket-type/ticket-type-color.enum.js";
+import type { CreateTicketField } from "../../../../core/entities/ticket-field/create/create-ticket-field.entity.js";
+import { TicketFieldTypeEnum } from "../../../../core/entities/ticket-field/ticket-field-type.enum.js";
+import type { TicketType } from "../../../../core/entities/ticket-type/ticket-type.entity.js";
 
-/**
- *
- */
-export const createTicketTypeCommand = new Command().description("TODO").action(async (options: any) => {
-	Logger.initialize(config.logger);
+export const createTicketTypeCommand = new Command()
+	.name("add")
+	.description("Crée un type de ticket avec ses champs")
+	.action(async () => {
+		Logger.initialize(config.logger);
 
-	const dbClient = new DbSqliteClient(new Logger("default"), config.database);
+		const dbClient = new DbSqliteClient(new Logger("default"), config.database);
 
-	await dbClient.migrationsUp();
+		await dbClient.migrationsUp();
 
-	const ticketTypeRepository = new TicketTypeRepository(new Logger("repository"), dbClient),
-		ticketFieldRepository = new TicketFieldRepository(new Logger("repository"), dbClient);
+		const ticketTypeRepository = new TicketTypeRepository(new Logger("repository"), dbClient);
+		const ticketFieldRepository = new TicketFieldRepository(new Logger("repository"), dbClient);
 
-	const createTicketTypeInput: CreateTicketType = await prompt([
-		{
-			name: "name",
-			message: "What's the type name?",
-			type: Input,
-		},
-		{
-			name: "color",
+		const name: string = await input({ message: "What's the type name?" });
+
+		const colorKeys = Object.keys(TicketTypeColorEnum) as (keyof typeof TicketTypeColorEnum)[];
+		const color: string = await select({
 			message: "Select the type's color",
-			type: Select,
-			options: Object.keys(TicketTypeColorEnum),
-		},
-	]);
-
-	console.log(colors.cyan(`✔ - Ticket type "${createTicketTypeInput.name}" saved`));
-
-	const createTicketFields: CreateTicketField[] = [];
-
-	while (true) {
-		console.log(colors.italic.gray("(Add fields to your new type)"));
-
-		const stillWantNewField: { label: string } | undefined = await prompt([
-			{
-				name: "label",
-				message: "What's the field name? (Return empty to stop here)",
-				type: Input,
-			},
-		]);
-
-		if (!stillWantNewField || (stillWantNewField && stillWantNewField.label.trim() === "")) {
-			break;
-		}
-
-		const createTicketField: CreateTicketField = await prompt([
-			{
-				name: "required",
-				message: "Is he required?",
-				default: true,
-				type: Confirm,
-			},
-			{
-				name: "type",
-				message: "Select the field type",
-				type: Select,
-				options: Object.keys(TicketFieldTypeEnum).filter(
-					(key: string | number): boolean =>
-						typeof parseInt(key as any) !== "number" || isNaN(parseInt(key as any))
-				),
-			},
-		]);
-
-		createTicketFields.push({
-			type: TicketFieldTypeEnum[createTicketField.type as any] as any,
-			label: stillWantNewField.label,
-			required: createTicketField.required,
-			content: { _value: null },
-			ticketTypeId: null,
+			choices: colorKeys.map((k) => ({ name: k, value: TicketTypeColorEnum[k] })),
 		});
 
-		console.log(colors.cyan(`✔ - Field "${stillWantNewField.label}" saved`));
-	}
+		console.log(chalk.cyan(`✔ - Ticket type "${name}" saved`));
 
-	console.log(createTicketTypeInput, createTicketFields);
+		const createTicketFields: CreateTicketField[] = [];
 
-	const persistedTicketType: TicketType = await ticketTypeRepository.create(createTicketTypeInput);
+		while (true) {
+			console.log(chalk.italic.gray("(Add fields to your new type)"));
 
-	for (const value of createTicketFields) {
-		value.ticketTypeId = persistedTicketType.id;
-		await ticketFieldRepository.create(value);
-	}
-});
+			const label: string = await input({
+				message: "What's the field name? (Return empty to stop here)",
+			});
+
+			if (!label || label.trim() === "") {
+				break;
+			}
+
+			const required: boolean = await confirm({
+				message: "Is it required?",
+				default: true,
+			});
+
+			const typeKeys = Object.keys(TicketFieldTypeEnum)
+				.filter((k) => typeof parseInt(k) !== "number" || isNaN(parseInt(k)))
+				.map((k) => ({ name: k, value: TicketFieldTypeEnum[k as keyof typeof TicketFieldTypeEnum] }));
+
+			const fieldType: number = await select({
+				message: "Select the field type",
+				choices: typeKeys,
+			});
+
+			createTicketFields.push({
+				type: fieldType,
+				label,
+				required,
+				content: { _value: null },
+				ticketTypeId: null,
+			});
+
+			console.log(chalk.cyan(`✔ - Field "${label}" saved`));
+		}
+
+		const persistedTicketType: TicketType = await ticketTypeRepository.create({ name, color: color as any });
+
+		for (const value of createTicketFields) {
+			value.ticketTypeId = persistedTicketType.id;
+			await ticketFieldRepository.create(value);
+		}
+
+		await dbClient.destroy();
+	});
 
 export const ticketTypeCommand = new Command()
 	.name("type")
-	.description("TODO")
+	.description("Gère les types de tickets")
 	.arguments("[name:string]")
 	.action(async () => {
-		//	.action(async (options: any, name?: string) => {
 		Logger.initialize(config.logger);
 
-		const dbClient = new DbClient(new Logger("default"), config.database);
+		const dbClient = new DbSqliteClient(new Logger("default"), config.database);
 
 		await dbClient.migrationsUp();
 
@@ -113,6 +97,8 @@ export const ticketTypeCommand = new Command()
 
 		const response = await ticketTypeRepository.find();
 
-		console.log(response);
+		console.log(response.data);
+
+		await dbClient.destroy();
 	})
-	.command("add", createTicketTypeCommand);
+	.addCommand(createTicketTypeCommand);

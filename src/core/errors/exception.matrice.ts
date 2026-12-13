@@ -1,4 +1,4 @@
-export enum exceptionMatriceEnum {
+export enum ExceptionMatriceEnum {
 	SYSTEM = "SYSTEM",
 	AUTHENTIFICATION = "AUTHENTIFICATION",
 	AUTHORISATION = "AUTHORISATION",
@@ -7,16 +7,15 @@ export enum exceptionMatriceEnum {
 	TICKET_TYPE = "TICKET_TYPE",
 }
 
-export const exceptionMatrice: Record<exceptionMatriceEnum, number> = (() => {
-	const matrice: any = {};
+export const exceptionMatrice: Record<ExceptionMatriceEnum, number> = (() => {
+	const matrice: Record<string, number> = {};
 
-	let count: number = 0;
+	let count = 0;
 
-	for (const key of Object.keys(exceptionMatriceEnum)) {
+	for (const key of Object.keys(ExceptionMatriceEnum)) {
 		matrice[key] = count;
-
 		count += 1000;
 	}
 
-	return matrice;
+	return matrice as Record<ExceptionMatriceEnum, number>;
 })();
