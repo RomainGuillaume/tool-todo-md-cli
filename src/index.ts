@@ -1,12 +1,12 @@
-import { Command } from "@cliffy/command";
-import { versionCommand } from "../src/interfaces/cli/commands/version/version.command.ts";
-import pkg from "../deno.json" with { type: "json" };
-import { ticketTypeCommand } from "./interfaces/cli/commands/ticket-type/ticket-type.command.ts";
+import { Command } from "commander";
+import pkg from "../package.json" with { type: "json" };
+import { versionCommand } from "./interfaces/cli/commands/version/version.command";
+import { ticketTypeCommand } from "./interfaces/cli/commands/ticket-type/ticket-type.command";
 
 await new Command()
-  .name(pkg.name)
-  .version(pkg.version)
-  .description(pkg.description)
-  .command("type", ticketTypeCommand)
-  .command("version", versionCommand)
-  .parse(Deno.args);
+	.name(pkg.name)
+	.version(pkg.version)
+	.description(pkg.description)
+	.addCommand(ticketTypeCommand)
+	.addCommand(versionCommand)
+	.parse(process.argv);

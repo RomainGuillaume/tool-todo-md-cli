@@ -5,11 +5,6 @@ export interface SanitizeOptions {
 	allowUnderscores?: boolean;
 }
 
-/**
- *
- * @param input
- * @returns
- */
 export function sanitizeString(input: string): string {
 	if (!input || typeof input !== "string") {
 		return "";
@@ -26,13 +21,10 @@ export function sanitizeString(input: string): string {
 		.substring(0, 255);
 }
 
-/**
- *
- * @param input
- * @param options
- * @returns
- */
-export function sanitizeStringAdvanced(input: string, options: SanitizeOptions = {}): string {
+export function sanitizeStringAdvanced(
+	input: string,
+	options: SanitizeOptions = {},
+): string {
 	const { maxLength = 255, case: caseOption = "lower", separator = "-", allowUnderscores = false } = options;
 
 	if (!input || typeof input !== "string") {
@@ -45,7 +37,7 @@ export function sanitizeStringAdvanced(input: string, options: SanitizeOptions =
 		.replace(allowUnderscores ? /[\s]+/g : /[\s_]+/g, separator)
 		.replace(
 			new RegExp(`[^a-zA-Z0-9${allowUnderscores ? "_" : ""}${separator === "-" ? "\\-" : separator}]`, "g"),
-			""
+			"",
 		)
 		.replace(new RegExp(`${separator}+`, "g"), separator)
 		.replace(new RegExp(`^${separator}+|${separator}+$`, "g"), "");

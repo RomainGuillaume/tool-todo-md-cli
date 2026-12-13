@@ -1,7 +1,7 @@
-import type { Id } from "../../data/id.type.ts";
-import type { Entity } from "../entity.type.ts";
-import type { TicketTypeContent } from "./ticket-field-content.type.ts";
-import type { TicketFieldTypeEnum } from "./ticket-field-type.enum.ts";
+import type { Id } from "../../data/id.type.js";
+import type { Entity } from "../entity.type.js";
+import type { TicketTypeContent } from "./ticket-field-content.type";
+import type { TicketFieldTypeEnum } from "./ticket-field-type.enum";
 
 export type TicketField = Entity & {
 	type: TicketFieldTypeEnum;

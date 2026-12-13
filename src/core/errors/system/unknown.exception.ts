@@ -1,17 +1,13 @@
-import type { Message } from "../../messages/message.type.ts";
-import { messages } from "../../messages/messages.ts";
-import { exceptionMatrice } from "../exception.matrice.ts";
-import { Exception } from "../exception.ts";
+import { AppError } from "../exception.js";
+import { ExceptionMatriceEnum, exceptionMatrice } from "../exception.matrice.js";
 
-/**
- * class UnknownException
- */
-export class UnknownException extends Exception {
-	public get code(): number {
-		return exceptionMatrice.SYSTEM + 1;
-	}
-
-	public get response(): Message {
-		return messages.SYSTEM.EXCEPTION.UNKNOWN;
+export class UnknownException extends AppError {
+	public constructor(error?: unknown) {
+		super(
+			error && typeof error.toString === "function" ? error.toString() : String(error),
+			exceptionMatrice[ExceptionMatriceEnum.SYSTEM],
+			500,
+		);
+		this.name = "UnknownException";
 	}
 }

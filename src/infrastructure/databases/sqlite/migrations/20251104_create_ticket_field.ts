@@ -1,14 +1,10 @@
-import type { Database } from "sqlite";
-import { ticketFieldTableName } from "../models/ticket-field/ticket-field.model.ts";
-import { ticketTypeTableName } from "../models/ticket-type/ticket-type.model.ts";
+import type { Knex as KnexType } from "knex";
+import { ticketFieldTableName } from "../models/ticket-field/ticket-field.model";
+import { ticketTypeTableName } from "../models/ticket-type/ticket-type.model";
 
-/**
- *
- * @param db
- */
-export function up(db: Database): void {
-	db.exec(`
-		CREATE TABLE IF NOT EXISTS ${ticketFieldTableName} (
+export async function up(knex: KnexType): Promise<void> {
+	await knex.schema.raw(
+		`CREATE TABLE IF NOT EXISTS ${ticketFieldTableName} (
 			id INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE,
 			type INTEGER,
 			name TEXT UNIQUE,
@@ -19,13 +15,10 @@ export function up(db: Database): void {
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 			FOREIGN KEY (ticket_type_id) REFERENCES ${ticketTypeTableName}(id) ON DELETE CASCADE ON UPDATE CASCADE
-		);`);
+		)`,
+	);
 }
 
-/**
- *
- * @param db
- */
-export function down(db: Database): void {
-	db.exec(`DROP TABLE ${ticketFieldTableName};`);
+export async function down(knex: KnexType): Promise<void> {
+	await knex.schema.dropTable(ticketFieldTableName);
 }

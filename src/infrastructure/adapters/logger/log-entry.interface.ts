@@ -1,4 +1,4 @@
-import type { LogLevel } from "./log-level.enum.ts";
+import { LogLevel } from "./log-level.enum";
 
 export interface ILogEntry {
 	message: string;

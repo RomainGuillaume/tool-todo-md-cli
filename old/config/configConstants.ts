@@ -1,1 +1,0 @@
-export const TODO_MAIN_FOLDER_CONST: string = 'TODO_MAIN_FOLDER_CONST';

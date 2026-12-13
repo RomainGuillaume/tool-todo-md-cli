@@ -1,5 +1,5 @@
-import { Command } from "@cliffy/command";
-import pkg from "../../../../../deno.json" with { type: "json" };
+import { Command } from "commander";
+import pkg from "../../../../../package.json" with { type: "json" };
 
 export const versionCommand = new Command()
 	.name("version")

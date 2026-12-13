@@ -1,9 +1,9 @@
-import type { LogConfig } from "log";
+import type { LoggerOptions } from "pino";
 
 export type Config = {
 	database: {
 		connection: { filename: string };
 		migrations: { directory: string };
 	};
-	logger: LogConfig;
+	logger: LoggerOptions;
 };

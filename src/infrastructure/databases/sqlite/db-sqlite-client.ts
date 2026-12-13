@@ -1,204 +1,123 @@
-import type { Database as DbSqlite } from "sqlite";
-import type { DbSqliteClientOptions } from "./db-sqlite-client-options.type.ts";
-import type { DbClientInteface } from "../db/src/core/db-client.interface.ts";
-import type { ILoggerPort } from "../../../core/ports/logger/logger-port.interface.ts";
-import type { DbConnectorInterface } from "../db/src/core/db-connector.interface.ts";
-import type { DbMigratorInterface } from "../db/src/migrations/db-migrator.interface.ts";
-import type { DbQueryBuilderInterface } from "../db/src/query-builder/db-query-builder.interface.ts";
+import Knex, { type Knex as KnexType } from "knex";
+import type { ILoggerPort } from "../../../core/ports/logger/logger-port.interface.js";
+import {
+	DbInitFailureException,
+} from "../../../core/errors/system/database/db-init-failure.exception.js";
+import {
+	DbInitMigrationException,
+} from "../../../core/errors/system/database/db-init-migration.exception.js";
+import * as migrationsTable from "./migrations/migrations-table";
+import * as createTicketType from "./migrations/20251103_create_ticket_type";
+import * as createTicketField from "./migrations/20251104_create_ticket_field";
 
-/**
- * class DbSqliteClient
- */
-export class DbSqliteClient implements DbClientInteface<DbSqlite, DbSqliteClientOptions> {
-	private _connector: DbConnectorInterface<DbSqlite, DbSqliteClientOptions>;
-
-	public get connector(): DbConnectorInterface<DbSqlite, DbSqliteClientOptions> {
-		return this._connector;
-	}
-
-	public get migrate(): DbMigratorInterface {
-		return null as any;
-	}
-
-	public get query(): DbQueryBuilderInterface {
-		return null as any;
-	}
-
-	public readonly options: DbSqliteClientOptions = {
-		connection: {
-			filename: "",
-		},
-		migrations: {
-			directory: "./db/migrations",
-		},
+export interface DbSqliteClientOptions {
+	connection: {
+		filename: string;
 	};
-
-	/**
-	 *
-	 * @param logger
-	 * @param partialOptions
-	 */
-	public constructor(private readonly logger: ILoggerPort, partialOptions: Partial<DbSqliteClientOptions>) {
-		this.options = {
-			...this.options,
-			...partialOptions,
-		};
-
-		this._connector = null as any;
-	}
+	migrations: {
+		directory: string;
+	};
 }
 
-// export class DbClient implements DbClientInteface<Database, DbClientSqliteOptions> {
-// 	private readonly db: Database;
-// 	private readonly options: DbClientSqliteOptions = {
-// 		connection: {
-// 			filename: "",
-// 		},
-// 		migrations: {
-// 			directory: "./db/migrations",
-// 		},
-// 	};
+type MigrationFn = (knex: KnexType) => Promise<void>;
 
-// 	private get migrationsDir(): string {
-// 		return this.options.migrations.directory;
-// 	}
+interface MigrationEntry {
+	name: string;
+	up: MigrationFn;
+	down: MigrationFn;
+}
 
-// 	public get raw(): Database {
-// 		return this.db;
-// 	}
+const MIGRATIONS: MigrationEntry[] = [
+	{
+		name: "20251103_create_ticket_type",
+		up: createTicketType.up,
+		down: createTicketType.down,
+	},
+	{
+		name: "20251104_create_ticket_field",
+		up: createTicketField.up,
+		down: createTicketField.down,
+	},
+];
 
-// 	/**
-// 	 *
-// 	 * @param logger
-// 	 * @param partialOptions
-// 	 * @returns
-// 	 */
-// 	public constructor(private readonly logger: ILoggerPort, partialOptions: Partial<DbClientSqliteOptions>) {
-// 		this.options = {
-// 			...this.options,
-// 			...partialOptions,
-// 		};
+export class DbSqliteClient {
+	public readonly knex: KnexType;
+	public readonly options: DbSqliteClientOptions;
 
-// 		try {
-// 			this.db = new Database(this.options.connection.filename);
-// 			this.db.exec("PRAGMA foreign_keys = ON;");
-// 			this.db.exec("PRAGMA journal_mode = WAL;");
-// 			this.db.exec("PRAGMA synchronous = NORMAL;");
-// 			this.ensureMigrationsTable();
-// 		} catch (e: unknown) {
-// 			throw new DbInitFailureException(e && typeof e.toString === "function" ? e.toString() : String(e));
-// 		}
+	public constructor(
+		private readonly logger: ILoggerPort,
+		options: Partial<DbSqliteClientOptions>,
+	) {
+		this.options = {
+			connection: { filename: "" },
+			migrations: { directory: "./db/migrations" },
+			...options,
+		};
 
-// 		return this;
-// 	}
+		try {
+			this.knex = this._buildKnex(this.options);
+		} catch (e: unknown) {
+			throw new DbInitFailureException(
+				e && typeof e.toString === "function" ? e.toString() : String(e),
+			);
+		}
+	}
 
-// 	/**
-// 	 *
-// 	 */
-// 	private ensureMigrationsTable(): void {
-// 		this.db.exec(`
-// 			CREATE TABLE IF NOT EXISTS migrations (
-// 				id INTEGER PRIMARY KEY AUTOINCREMENT,
-// 				name TEXT UNIQUE NOT NULL,
-// 				run_at DATETIME DEFAULT CURRENT_TIMESTAMP
-// 			);`);
-// 	}
+	private _buildKnex(options: DbSqliteClientOptions): KnexType {
+		const knex = Knex({
+			client: "better-sqlite3",
+			connection: {
+				filename: options.connection.filename,
+			},
+			useNullAsDefault: true,
+			pool: {
+				min: 1,
+				max: 5,
+			},
+		} as KnexType.Config);
 
-// 	/**
-// 	 *
-// 	 * @returns
-// 	 */
-// 	private getExecutedMigrations(): Set<string> {
-// 		const rows: IMigration[] = this.db.prepare("SELECT name FROM migrations;").all();
+		return knex;
+	}
 
-// 		return new Set(rows.map((row: IMigration) => row.name));
-// 	}
+	public async migrationsUp(): Promise<void> {
+		try {
+			// Ensure migrations table exists
+			await migrationsTable.up(this.knex);
 
-// 	/**
-// 	 *
-// 	 * @returns
-// 	 */
-// 	private async getMigrationFiles(): Promise<string[]> {
-// 		const files: string[] = [];
+			const applied = await this._getAppliedMigrations();
 
-// 		for await (const entry of Deno.readDir(this.migrationsDir)) {
-// 			if (entry.isFile && entry.name.endsWith(".ts")) {
-// 				files.push(`${this.migrationsDir}/${entry.name}`);
-// 			}
-// 		}
+			for (const migration of MIGRATIONS) {
+				if (applied.has(migration.name)) {
+					this.logger.info(`🟢 Migration déjà appliquée : ${migration.name}`);
+					continue;
+				}
 
-// 		return files.sort();
-// 	}
+				this.logger.info(`⬆️  Exécution de la migration : ${migration.name}`);
 
-// 	/**
-// 	 *
-// 	 */
-// 	public async migrationsUp(): Promise<this> {
-// 		try {
-// 			const applied = await this.getExecutedMigrations(),
-// 				files = await this.getMigrationFiles();
+				await migration.up(this.knex);
 
-// 			for (const file of files) {
-// 				const name = file.split("/").pop()!;
+				await this._recordMigration(migration.name);
+				this.logger.info(`✅ Migration ${migration.name} enregistrée`);
+			}
+		} catch (e: unknown) {
+			throw new DbInitMigrationException(e);
+		}
+	}
 
-// 				if (applied.has(name)) {
-// 					this.logger.info(`🟢 Migration déjà appliquée : ${name}`);
-// 					continue;
-// 				}
+	private async _getAppliedMigrations(): Promise<Set<string>> {
+		try {
+			const rows = await this.knex("migrations").select("name");
+			return new Set(rows.map((r) => r.name as string));
+		} catch {
+			return new Set();
+		}
+	}
 
-// 				this.logger.info(`⬆️  Exécution de la migration : ${name}`);
+	private async _recordMigration(name: string): Promise<void> {
+		await this.knex("migrations").insert({ name });
+	}
 
-// 				this.logger.info(`file://${file}`);
-
-// 				const mod: MigrationFile = await import(`file://${file}`);
-
-// 				await mod.up(this.db);
-
-// 				this.db.exec("INSERT INTO migrations (name) VALUES (?);", name);
-
-// 				this.logger.info(`✅ Migration ${name} enregistrée`);
-// 			}
-// 		} catch (e: unknown) {
-// 			throw new DbInitMigrationException(e);
-// 		}
-
-// 		return this;
-// 	}
-
-// 	/**
-// 	 *
-// 	 */
-// 	public async migrationsDown(): Promise<this> {
-// 		try {
-// 			const applied = [...(await this.getExecutedMigrations())],
-// 				files = await this.getMigrationFiles();
-
-// 			const appliedMigrations = files.filter((f) => applied.includes(f.split("/").pop()!)).reverse();
-
-// 			for (const file of appliedMigrations) {
-// 				const name = file.split("/").pop()!;
-
-// 				this.logger.info(`⬇️  Revert de la migration : ${name}`);
-
-// 				const mod: MigrationFile = await import(`file://${Deno.cwd()}/${file}`);
-
-// 				await mod.down(this.db);
-
-// 				this.db.exec("DELETE FROM migrations WHERE name = ?", name);
-
-// 				this.logger.info(`🗑️  Migration ${name} retirée`);
-// 			}
-// 		} catch (e: unknown) {
-// 			throw new DbInitMigrationException(e);
-// 		}
-
-// 		return this;
-// 	}
-
-// 	/**
-// 	 *
-// 	 */
-// 	public close(): void {
-// 		this.db.close();
-// 	}
-// }
+	public async destroy(): Promise<void> {
+		await this.knex.destroy();
+	}
+}

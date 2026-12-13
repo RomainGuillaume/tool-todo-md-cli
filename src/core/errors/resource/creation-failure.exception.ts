@@ -1,17 +1,13 @@
-import type { Message } from "../../messages/message.type.ts";
-import { messages } from "../../messages/messages.ts";
-import { exceptionMatrice } from "../exception.matrice.ts";
-import { Exception } from "../exception.ts";
+import { AppError } from "../exception.js";
+import { ExceptionMatriceEnum, exceptionMatrice } from "../exception.matrice.js";
 
-/**
- * class CreationFailureException
- */
-export class CreationFailureException extends Exception {
-	public get code(): number {
-		return exceptionMatrice.RESSOURCE + 2;
-	}
-
-	public get response(): Message {
-		return messages.RESOURCE.EXCEPTION.CREATED;
+export class CreationFailureException extends AppError {
+	public constructor(resource: string) {
+		super(
+			`The creation of the resource "${resource}" had failed`,
+			exceptionMatrice[ExceptionMatriceEnum.RESSOURCE] + 100,
+			500,
+		);
+		this.name = "CreationFailureException";
 	}
 }

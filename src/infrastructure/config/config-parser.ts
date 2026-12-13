@@ -1,62 +1,39 @@
-import type { ObjectSchema as JoiObjectSchema } from "joi";
-import { ConfigurationFailureException } from "../../core/errors/system/configuration/configuration-failure.exception.ts";
-import { load } from "dotenv";
+import type { ZodSchema } from "zod";
+import { ConfigurationFailureException } from "../../core/errors/system/configuration/configuration-failure.exception.js";
+import { config as dotenvConfig } from "dotenv";
 
-/**
- *
- * @param config
- * @param schema
- * @returns
- */
-export async function parseConfig<T>(config: unknown, schema: JoiObjectSchema<T>): Promise<T> {
-	const { error, value: validated } = schema.validate(config, {
-		abortEarly: false,
-		convert: true,
-	});
+export function parseConfig<T>(config: unknown, schema: ZodSchema<T>): T {
+	const result = schema.safeParse(config);
 
-	if (error) {
-		throw new ConfigurationFailureException(error.message);
+	if (!result.success) {
+		throw new ConfigurationFailureException(result.error.message);
 	}
 
-	await load({ export: true });
+	dotenvConfig({ override: false });
 
-	return _deepForEachKey(validated) as T;
+	return _deepForEachKey(result.data) as T;
 }
 
-/**
- *
- * @param value
- * @param path
- * @returns
- */
 function _deepForEachKey(value: unknown, path: string = ""): unknown {
 	if (_isRecord(value)) {
 		for (const key of Object.keys(value)) {
 			if (key in value) {
-				value[key] = _deepForEachKey(
-					value[key],
-					[path, key].filter((s: string): boolean => s !== "").join(".")
+				(value as Record<string, unknown>)[key] = _deepForEachKey(
+					(value as Record<string, unknown>)[key],
+					[path, key].filter((s: string) => s !== "").join("."),
 				);
 			}
 		}
-
 		return value;
 	} else if (!Array.isArray(value)) {
-		const envKey: string = path.toUpperCase().replace(/\./gm, "_").trim();
-
-		return envKey !== "" ? Deno.env.get(envKey) ?? value : value;
+		const envKey = path.toUpperCase().replace(/\./g, "_").trim();
+		const envValue = process.env[envKey];
+		return envKey !== "" && envValue !== undefined ? envValue : value;
 	} else {
-		console.log("??", path, value);
-
 		return value;
 	}
 }
 
-/**
- *
- * @param value
- * @returns
- */
-function _isRecord(value: unknown): value is Record<any, unknown> {
+function _isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
 }

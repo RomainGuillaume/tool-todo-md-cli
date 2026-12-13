@@ -1,17 +1,13 @@
-import type { Message } from "../../../messages/message.type.ts";
-import { messages } from "../../../messages/messages.ts";
-import { exceptionMatrice } from "../../exception.matrice.ts";
-import { Exception } from "../../exception.ts";
+import { AppError } from "../../exception.js";
+import { ExceptionMatriceEnum, exceptionMatrice } from "../../exception.matrice.js";
 
-/**
- * class DbInitFailureException
- */
-export class DbInitFailureException extends Exception {
-	public get code(): number {
-		return exceptionMatrice.SYSTEM + 200;
-	}
-
-	public get response(): Message {
-		return messages.SYSTEM.EXCEPTION.DB.INIT_FAILURE;
+export class DbInitFailureException extends AppError {
+	public constructor(error?: unknown) {
+		super(
+			`Error initializing database: ${error && typeof error.toString === "function" ? error.toString() : String(error)}`,
+			exceptionMatrice[ExceptionMatriceEnum.SYSTEM],
+			500,
+		);
+		this.name = "DbInitFailureException";
 	}
 }

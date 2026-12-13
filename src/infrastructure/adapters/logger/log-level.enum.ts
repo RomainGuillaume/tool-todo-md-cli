@@ -1,7 +1,7 @@
 export enum LogLevel {
-	DEBUG = "DEBUG",
-	INFO = "INFO",
-	WARNING = "WARNING",
-	ERROR = "ERROR",
-	CRITICAL = "CRITICAL",
+	DEBUG = "debug",
+	INFO = "info",
+	WARN = "warn",
+	ERROR = "error",
+	CRITICAL = "critical",
 }
