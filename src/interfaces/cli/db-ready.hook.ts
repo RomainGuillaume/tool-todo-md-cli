@@ -6,7 +6,7 @@ declare module "commander" {
     }
 }
 
-import {config} from "../../config/index.js";
+import {config} from "../../config";
 import {Logger} from "../../infrastructure/adapters/logger/logger.js";
 import {buildDbClient} from "../../infrastructure/databases/db-client-factory.js";
 import {DbContext} from "../../infrastructure/databases/db-context.js";
@@ -27,16 +27,15 @@ import {DbInitFailureException} from "../../core/errors/system/database/db-init-
  *   - ensureReady() ne fait qu'une verification legere quand la BDD est
  *     deja a jour (aucune migration lente n'est relancee).
  */
-export function installDbReadyHook
+export function installDbReadyHook(program: Command): void {
+    const methodsToIgnore: string[] = ["version"];
 
-(program: Command): void {
     program.hook("preAction", async (_hookedCommand: Command, command: Command) => {
         if (command.needsDb === false) {
             return;
         }
-        // --version et la commande 'version' n'ont pas besoin de la BDD : les ignorer
-        // pour garder ces commandes instantanees.
-        if (command.name() === "version") {
+
+        if (command.name() in methodsToIgnore) {
             return;
         }
 
